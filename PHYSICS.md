@@ -68,13 +68,13 @@ Each stage tracks its own `dry_mass`, `fuel`, `thrust`, and a derived `burn_rate
 
 This means total vehicle mass drops discretely at each staging event, which is the correct qualitative behavior for staged rockets (a real rocket's mass also drops in a step at separation, not continuously).
 
-## Pitch Program (Gravity Turn Simplification)
+## Pitch Program (Pitch-Over Kick)
 
-Starting at `time > 2.0 s`, pitch decreases by `0.05°` per timestep:
-```
-pitch -= 0.05° per 0.01s step  →  5°/s pitch-down rate
-```
-This is a simplified stand-in for a real gravity turn (which is driven by aerodynamics and guidance, not a fixed schedule). It continues until the final stage burns out, at which point `stoppitch` freezes the pitch angle. Because the rate is fixed and unbounded until that point, a sufficiently long powered phase would in principle pitch the rocket past horizontal (0°) toward negative angles — in practice this is bounded by how long your stages actually burn, but it's worth knowing this isn't a physically-derived guidance law, just a scripted pitch-over.
+Between `2 s < t < 4 s`, pitch decreases by 0.05° per step (5°/s), tilting the rocket about 10° off vertical. After that, pitch is held constant at about 80° until final-stage burnout, when `stoppitch` freezes it.
+
+This is a fixed-attitude simplification, not a true gravity turn. Thrust stays at 80° while gravity bends the flight path lower, so the gap between where the rocket points and where it travels (angle of attack) grows over a long burn. The rocket can no longer pitch below horizontal.
+
+Earlier versions decreased pitch at a fixed 5°/s with no lower limit, so long burns (for example, the 25 s two-stage config) pitched past horizontal and thrust the rocket toward the ground.
 
 ## Flight Phase Detection (Status Events)
 
@@ -94,7 +94,7 @@ The simulator emits status strings over stdout/WebSocket at specific transitions
 
 - Point-mass rocket — no rotational dynamics, moment of inertia, or torque from off-axis thrust/drag.
 - No wind in `z` (crosswind term present but unused).
-- Fixed, scripted pitch-over rather than a physically-derived gravity turn.
+- - Fixed ~10° pitch-over kick, then constant attitude; thrust does not follow the velocity vector (no gravity turn).
 - No Coriolis or Earth-rotation effects (reasonable at this scale).
 - Parachute drag uses a fixed `A*Cd` rather than separate, physically-motivated area and coefficient values.
 
@@ -102,6 +102,6 @@ The simulator emits status strings over stdout/WebSocket at specific transitions
 
 A few directions that would deepen the physics without a full rewrite:
 - Fix the apogee detection and CSV header mismatch noted above.
-- Replace the fixed pitch-over with a closed-loop guidance law (e.g., gravity turn driven by angle-of-attack minimization) for a more authentic ascent profile.
+- Replace the fixed attitude with a gravity turn (after the kick, set pitch to the flight-path angle so thrust follows velocity), and later closed-loop guidance.
 - Add rotational dynamics (moment of inertia, angular velocity) so pitch isn't just an animation input but an actual state driven by torques.
 - Move from fixed-step semi-implicit Euler to an adaptive-step RK4 integrator for better accuracy during high-dynamics phases (staging, parachute deployment).

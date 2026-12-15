@@ -84,7 +84,9 @@ int main(int argc, char* argv[]) {
         }
 
         if(time>2 && !stoppitch){
-            pitch -= 0.05*M_PI/180; //pitch program
+            if(time<4){
+                pitch -= 0.05*M_PI/180; //pitch program
+            }
         }
 
 
